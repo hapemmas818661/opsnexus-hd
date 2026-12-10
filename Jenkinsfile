@@ -1,7 +1,7 @@
 pipeline {
     agent any
-
-//demo commit 2
+//demo code commit 2
+//demo commit 1
 triggers {
     pollSCM('* * * * *')
 }
@@ -66,7 +66,7 @@ triggers {
             }
             post {
                 always {
-                    junit testResults: 'target/surefire-reports/*.xml', allowEmptyResults: true
+                    junit testResults: 'target/surefire-reports/*.xml', allowEmptyResults: false
                 }
             }
         }

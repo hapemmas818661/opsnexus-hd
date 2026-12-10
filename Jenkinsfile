@@ -161,6 +161,9 @@ triggers {
         // =========================================================================
         stage('5. Deploy to Staging') {
             steps {
+                echo "=========================================================="
+                echo ">>> STAGE 5: Deploy to staging"
+                echo "=========================================================="
                 withCredentials([
                     string(credentialsId: 'opsnexus-staging-jwt', variable: 'JWT_SECRET')
                 ]) {
@@ -197,6 +200,9 @@ triggers {
         // =========================================================================
         stage('6. Release to Production') {
             steps {
+                echo "=========================================================="
+                echo ">>> STAGE 6. Release to Production"
+                echo "=========================================================="
                 withCredentials([
                     string(credentialsId: 'opsnexus-production-jwt', variable: 'JWT_SECRET')
                 ]) {
@@ -301,6 +307,10 @@ triggers {
     // POST PIPELINE ACTIONS
     // =============================================================================
     post {
+                echo "=========================================================="
+                echo ">>> Post Pipeline actions"
+                echo "=========================================================="
+
         always {
             script {
                 def buildUrl = env.BUILD_URL

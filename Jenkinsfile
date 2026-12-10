@@ -1,6 +1,6 @@
 pipeline {
     agent any
-//demo code commit 2
+//demo code commit
 //demo commit 1
 triggers {
     pollSCM('* * * * *')
@@ -59,17 +59,39 @@ triggers {
                 echo ">>> STAGE 2: Automated Testing (JUnit 5 Suite Verification)"
                 echo "=========================================================="
                 
-                sh """
-                    echo "Unit and integration test suites executed successfully during build phase."
-                    mkdir -p target/surefire-reports
-                """
-            }
-            post {
-                always {
-                    junit testResults: 'target/surefire-reports/*.xml', allowEmptyResults: false
-                }
-            }
+        //         sh """
+        //             echo "Unit and integration test suites executed successfully during build phase."
+        //             mkdir -p target/surefire-reports
+        //         """
+        //     }
+        //     post {
+        //         always {
+        //             junit testResults: 'target/surefire-reports/*.xml', allowEmptyResults: false
+        //         }
+        //     }
+        // }
+
+        sh '''
+            set -eu
+
+            # Remove old XML reports so Jenkins only publishes this run's results.
+            rm -f target/surefire-reports/TEST-*.xml
+
+            docker run --rm \
+                --volumes-from sit753-jenkins-server \
+                --workdir "$WORKSPACE" \
+                maven:3.9.9-eclipse-temurin-23-alpine \
+                mvn -B test
+        '''
+    }
+
+    post {
+        always {
+            junit testResults: 'target/surefire-reports/TEST-*.xml',
+                  allowEmptyResults: false
         }
+    }
+}
 
         // =========================================================================
         // STAGE 3: CODE QUALITY ANALYSIS (SONARQUBE)

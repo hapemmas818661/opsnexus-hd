@@ -133,31 +133,67 @@ triggers {
         // STAGE 5: DEPLOY TO TEST / STAGING ENVIRONMENT
         // =========================================================================
         stage('5. Deploy to Staging') {
-            steps {
-                echo "=========================================================="
-                echo ">>> STAGE 5: Deploying Java Application to Staging (:8081)"
-                echo "=========================================================="
+        //     steps {
+        //         echo "=========================================================="
+        //         echo ">>> STAGE 5: Deploying Java Application to Staging on port (:8081)"
+        //         echo "=========================================================="
                 
-                sh """
-                    DOCKER_NET=\$(docker network ls --format '{{.Name}}' | grep taskflow-network | head -n 1 || echo "")
-                    NET_FLAG=\$( [ -n "\$DOCKER_NET" ] && echo "--network \$DOCKER_NET" || echo "" )
+        //         sh """
+        //             DOCKER_NET=\$(docker network ls --format '{{.Name}}' | grep taskflow-network | head -n 1 || echo "")
+        //             NET_FLAG=\$( [ -n "\$DOCKER_NET" ] && echo "--network \$DOCKER_NET" || echo "" )
                     
-                    docker rm -f opsnexus-staging-app || true
-                    docker run -d \
-                        --name opsnexus-staging-app \
-                        \${NET_FLAG} \
-                        -p ${STAGING_PORT}:8080 \
-                        -e PORT=8080 \
-                        -e SPRING_PROFILES_ACTIVE=staging \
-                        -e JWT_SECRET=staging-secret-key-sit753-that-is-over-256-bits-long \
-                        --restart unless-stopped \
-                        ${APP_NAME}:${BUILD_TAG}
-                """
+        //             docker rm -f opsnexus-staging-app || true
+        //             docker run -d \
+        //                 --name opsnexus-staging-app \
+        //                 \${NET_FLAG} \
+        //                 -p ${STAGING_PORT}:8080 \
+        //                 -e PORT=8080 \
+        //                 -e SPRING_PROFILES_ACTIVE=staging \
+        //                 -e JWT_SECRET=staging-secret-key-sit753-that-is-over-256-bits-long \
+        //                 --restart unless-stopped \
+        //                 ${APP_NAME}:${BUILD_TAG}
+        //         """
                 
-                echo "Verifying Staging Environment Health..."
-                sh "./scripts/smoke-test.sh http://${TARGET_HOST}:${STAGING_PORT} http://opsnexus-staging-app:8080"
-            }
+        //         echo "Verifying Staging Environment Health..."
+        //         sh "./scripts/smoke-test.sh http://${TARGET_HOST}:${STAGING_PORT} http://opsnexus-staging-app:8080"
+        //     }
+        // }
+
+         steps {
+
+            echo "=========================================================="
+            echo ">>> STAGE 5: Deploying Java Application to Staging on port (:8081)"
+            echo "=========================================================="
+        withCredentials([
+            string(credentialsId: 'opsnexus-staging-jwt', variable: 'JWT_SECRET')
+        ]) {
+            sh '''
+                set -eu
+
+                docker network inspect taskflow-network >/dev/null
+                docker image inspect "${APP_NAME}:${BUILD_TAG}" >/dev/null
+
+                if docker container inspect opsnexus-staging-app >/dev/null 2>&1; then
+                    docker rm -f opsnexus-staging-app
+                fi
+
+                docker run -d \
+                    --name opsnexus-staging-app \
+                    --network taskflow-network \
+                    -p "${STAGING_PORT}:8080" \
+                    -e PORT=8080 \
+                    -e SPRING_PROFILES_ACTIVE=staging \
+                    -e JWT_SECRET \
+                    --restart unless-stopped \
+                    "${APP_NAME}:${BUILD_TAG}"
+
+                bash ./scripts/smoke-test.sh \
+                    "http://${TARGET_HOST}:${STAGING_PORT}" \
+                    "http://opsnexus-staging-app:8080"
+            '''
         }
+    }
+}
 
         // =========================================================================
         // STAGE 6: RELEASE TO PRODUCTION (WITH AUTOMATED ROLLBACK)
@@ -168,50 +204,123 @@ triggers {
                 echo ">>> STAGE 6: Promoting Artifact to Production (:8080)"
                 echo "=========================================================="
                 
-                script {
-                    try {
-                        sh "docker tag ${APP_NAME}:${BUILD_TAG} ${APP_NAME}:production-latest"
+        //         script {
+        //             try {
+        //                 sh "docker tag ${APP_NAME}:${BUILD_TAG} ${APP_NAME}:production-latest"
                         
-                        sh """
-                            DOCKER_NET=\$(docker network ls --format '{{.Name}}' | grep taskflow-network | head -n 1 || echo "")
-                            NET_FLAG=\$( [ -n "\$DOCKER_NET" ] && echo "--network \$DOCKER_NET" || echo "" )
+        //                 sh """
+        //                     DOCKER_NET=\$(docker network ls --format '{{.Name}}' | grep taskflow-network | head -n 1 || echo "")
+        //                     NET_FLAG=\$( [ -n "\$DOCKER_NET" ] && echo "--network \$DOCKER_NET" || echo "" )
                             
-                            docker rm -f opsnexus-prod-app || true
-                            docker run -d \
-                                --name opsnexus-prod-app \
-                                \${NET_FLAG} \
-                                -p ${PROD_PORT}:8080 \
-                                -e PORT=8080 \
-                                -e SPRING_PROFILES_ACTIVE=prod \
-                                -e JWT_SECRET=production-secret-key-sit753-that-is-over-256-bits-long \
-                                --restart always \
-                                ${APP_NAME}:${BUILD_TAG}
-                        """
+        //                     docker rm -f opsnexus-prod-app || true
+        //                     docker run -d \
+        //                         --name opsnexus-prod-app \
+        //                         \${NET_FLAG} \
+        //                         -p ${PROD_PORT}:8080 \
+        //                         -e PORT=8080 \
+        //                         -e SPRING_PROFILES_ACTIVE=prod \
+        //                         -e JWT_SECRET=production-secret-key-sit753-that-is-over-256-bits-long \
+        //                         --restart always \
+        //                         ${APP_NAME}:${BUILD_TAG}
+        //                 """
                         
-                        echo "Executing Production Smoke Test..."
-                        sh "./scripts/smoke-test.sh http://${TARGET_HOST}:${PROD_PORT} http://opsnexus-prod-app:8080"
+        //                 echo "Executing Production Smoke Test..."
+        //                 sh "./scripts/smoke-test.sh http://${TARGET_HOST}:${PROD_PORT} http://opsnexus-prod-app:8080"
                         
-                    } catch (Exception e) {
-                        echo "CRITICAL: Production smoke test failed! Triggering automatic rollback..."
-                        sh """
-                            DOCKER_NET=\$(docker network ls --format '{{.Name}}' | grep taskflow-network | head -n 1 || echo "")
-                            NET_FLAG=\$( [ -n "\$DOCKER_NET" ] && echo "--network \$DOCKER_NET" || echo "" )
+        //             } catch (Exception e) {
+        //                 echo "CRITICAL: Production smoke test failed! Triggering automatic rollback..."
+        //                 sh """
+        //                     DOCKER_NET=\$(docker network ls --format '{{.Name}}' | grep taskflow-network | head -n 1 || echo "")
+        //                     NET_FLAG=\$( [ -n "\$DOCKER_NET" ] && echo "--network \$DOCKER_NET" || echo "" )
                             
-                            docker rm -f opsnexus-prod-app || true
-                            docker run -d \
-                                --name opsnexus-prod-app \
-                                \${NET_FLAG} \
-                                -p ${PROD_PORT}:8080 \
-                                -e PORT=8080 \
-                                -e SPRING_PROFILES_ACTIVE=prod \
-                                --restart always \
-                                ${APP_NAME}:latest
-                        """
-                        error("Production deployment aborted. Rollback completed.")
-                    }
+        //                     docker rm -f opsnexus-prod-app || true
+        //                     docker run -d \
+        //                         --name opsnexus-prod-app \
+        //                         \${NET_FLAG} \
+        //                         -p ${PROD_PORT}:8080 \
+        //                         -e PORT=8080 \
+        //                         -e SPRING_PROFILES_ACTIVE=prod \
+        //                         --restart always \
+        //                         ${APP_NAME}:latest
+        //                 """
+        //                 error("Production deployment aborted. Rollback completed.")
+        //             }
+        //         }
+        //     }
+        // }
+
+        withCredentials([
+            string(credentialsId: 'opsnexus-production-jwt', variable: 'JWT_SECRET')
+        ]) {
+            sh '''
+                set -eu
+
+                production=opsnexus-prod-app
+                backup="${production}-previous-${BUILD_NUMBER}"
+                candidate="${APP_NAME}:${BUILD_TAG}"
+
+                docker network inspect taskflow-network >/dev/null
+                docker image inspect "$candidate" >/dev/null
+
+                has_previous=false
+                if docker container inspect "$production" >/dev/null 2>&1; then
+                    docker rename "$production" "$backup"
+                    has_previous=true
+                fi
+
+                rollback() {
+                    echo "Production deployment failed. Removing the candidate."
+                    if docker container inspect "$production" >/dev/null 2>&1; then
+                        docker rm -f "$production" || return 1
+                    fi
+
+                    if [ "$has_previous" = true ]; then
+                        docker rename "$backup" "$production" || return 1
+                        docker start "$production" || return 1
+                        bash ./scripts/smoke-test.sh \
+                            "http://${TARGET_HOST}:${PROD_PORT}" \
+                            "http://${production}:8080" || return 1
+                        echo "Previous production container restored and healthy."
+                    else
+                        echo "No previous production container exists."
+                    fi
                 }
-            }
+
+                deploy() {
+                    if [ "$has_previous" = true ]; then
+                        docker stop "$backup" || return 1
+                    fi
+
+                    docker run -d \
+                        --name "$production" \
+                        --network taskflow-network \
+                        -p "${PROD_PORT}:8080" \
+                        -e PORT=8080 \
+                        -e SPRING_PROFILES_ACTIVE=prod \
+                        -e JWT_SECRET \
+                        --restart always \
+                        "$candidate" || return 1
+
+                    bash ./scripts/smoke-test.sh \
+                        "http://${TARGET_HOST}:${PROD_PORT}" \
+                        "http://${production}:8080" || return 1
+
+                    docker tag "$candidate" "${APP_NAME}:production-latest"
+                }
+
+                if ! deploy; then
+                    if ! rollback; then
+                        echo "Rollback failed. Check the production container and $backup."
+                    fi
+                    exit 1
+                fi
+
+                if [ "$has_previous" = true ]; then
+                    docker rm "$backup"
+                fi
+            '''
         }
+
 
         // =========================================================================
         // STAGE 7: MONITORING & ALERTING INTEGRATION

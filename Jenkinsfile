@@ -2,9 +2,10 @@ pipeline {
     agent any
 //demo code commit
 //demo commit 1
-triggers {
-    pollSCM('* * * * *')
-}
+
+    triggers {
+        pollSCM('H/2 * * * *')
+    }
 
     environment {
         APP_NAME = 'opsnexus-api'
@@ -15,7 +16,6 @@ triggers {
     }
 
     options {
-        buildDiscarder(logRotator(numToKeepStr: '10'))
         timeout(time: 30, unit: 'MINUTES')
         timestamps()
     }
@@ -306,13 +306,12 @@ triggers {
     // =============================================================================
     // POST PIPELINE ACTIONS
     // =============================================================================
-                 echo "=========================================================="
-                echo ">>> Post Pipeline actions"
-                echo "=========================================================="
     post {
-             
-
         always {
+            echo "=========================================================="
+            echo ">>> Post Pipeline actions"
+            echo "=========================================================="
+
             script {
                 def buildUrl = env.BUILD_URL
                 def artifactUrl = "${buildUrl}artifact/"

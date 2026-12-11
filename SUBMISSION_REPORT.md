@@ -8,8 +8,7 @@
 * **Application Technology:** Java 23 (Eclipse Temurin 23), Spring Boot 3.3.4, Spring Security, Springdoc OpenAPI Swagger
 * **Pipeline Orchestrator:** Jenkins LTS (Declarative Pipeline with Docker-in-Docker Execution)
 * **Total Stages Implemented:** **7 Distinct Stages** (Build & Package, Automated Testing, Code Quality Analysis, Security Scanning, Staging Deploy, Production Release with Rollback, Monitoring & Alerting)
-* **Repository Link:** `https://github.com/satish-nulaka/opsnexus`
-* **Demo Video Link:** `https://youtu.be/[your-video-id]` (Duration: ≤ 10 minutes)
+* **Repository Link:** `https://github.com/hapemmas818661/opsnexus-hd`
 
 ---
 

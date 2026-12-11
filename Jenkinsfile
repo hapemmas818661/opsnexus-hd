@@ -1,7 +1,7 @@
 pipeline {
     agent any
 //demo code commit
-//demo commit 3s
+//demo commit 4SC
 
     triggers {
         pollSCM('H/2 * * * *')
